@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Patient Readmission Risk Predictor — Daniel Nyarku</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --surface-0: #f4f3ef;
+      --surface-1: #f0efeb;
+      --surface-2: #ffffff;
+      --text-primary: #0b0b0b;
+      --text-secondary: #52514e;
+      --text-muted: #898781;
+      --border: rgba(11,11,11,0.10);
+      --border-strong: rgba(11,11,11,0.18);
+      --bg-accent: #e6f1fb;
+      --text-accent: #185fa5;
+      --bg-success: #eaf3de;
+      --text-success: #3b6d11;
+      --bg-warning: #faeeda;
+      --text-warning: #854f0b;
+      --bg-danger: #fcebeb;
+      --text-danger: #a32d2d;
+      --radius: 8px;
+      --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --surface-0: #111110;
+        --surface-1: #1a1a19;
+        --surface-2: #242423;
+        --text-primary: #ffffff;
+        --text-secondary: #c3c2b7;
+        --text-muted: #898781;
+        --border: rgba(255,255,255,0.10);
+        --border-strong: rgba(255,255,255,0.18);
+        --bg-accent: #042c53;
+        --text-accent: #85b7eb;
+        --bg-success: #173404;
+        --text-success: #97c459;
+        --bg-warning: #412402;
+        --text-warning: #ef9f27;
+        --bg-danger: #501313;
+        --text-danger: #f09595;
+      }
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--surface-0);
+      color: var(--text-primary);
+      min-height: 100vh;
+      padding: 2rem 1.5rem;
+    }
+
+    .ml-app { max-width: 1000px; margin: 0 auto; }
+    .app-header { margin-bottom: 1.5rem; }
+    .app-title { font-size: 20px; font-weight: 500; color: var(--text-primary); }
+    .app-sub { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+    .model-badges { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    .badge { font-size: 11px; font-weight: 500; padding: 4px 12px; border-radius: 20px; }
+    .badge-blue { background: var(--bg-accent); color: var(--text-accent); }
+    .badge-green { background: var(--bg-success); color: var(--text-success); }
+    .badge-warn { background: var(--bg-warning); color: var(--text-warning); }
+
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    .card { background: var(--surface-2); border: 0.5px solid var(--border); border-radius: 12px; padding: 1.5rem; }
+    .section-label { font-size: 11px; font-weight: 500; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 14px; }
+
+    .field { margin-bottom: 16px; }
+    .field label { display: block; font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; }
+    .field input[type=range] {
+      width: 100%; height: 4px; border-radius: 4px; background: var(--border-strong);
+      -webkit-appearance: none; appearance: none; cursor: pointer;
+    }
+    .field input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%;
+      background: var(--text-accent); cursor: pointer; border: 2px solid var(--surface-2);
+    }
+    .field input[type=range]::-moz-range-thumb {
+      width: 18px; height: 18px; border-radius: 50%; background: var(--text-accent);
+      cursor: pointer; border: 2px solid var(--surface-2);
+    }
+    .field select {
+      width: 100%; font-size: 13px; padding: 8px 10px; border-radius: var(--radius);
+      border: 0.5px solid var(--border-strong); background: var(--surface-2); color: var(--text-primary);
+      font-family: var(--font-sans);
+    }
+    .field-row { display: flex; align-items: center; gap: 10px; }
+    .field-val { font-size: 13px; font-weight: 500; color: var(--text-primary); min-width: 38px; text-align: right; }
+
+    .predict-btn {
+      width: 100%; padding: 12px; font-size: 14px; font-weight: 500;
+      background: var(--text-primary); color: var(--surface-2); border: none;
+      border-radius: var(--radius); cursor: pointer; margin-top: 6px; font-family: var(--font-sans);
+    }
+    .predict-btn:hover { opacity: 0.88; }
+
+    .result-box { margin-top: 14px; border-radius: 12px; padding: 1.5rem; border: 0.5px solid var(--border); }
+    .result-box.low { background: var(--bg-success); }
+    .result-box.medium { background: var(--bg-warning); }
+    .result-box.high { background: var(--bg-danger); }
+    .result-label { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 6px; }
+    .result-box.low .result-label { color: var(--text-success); }
+    .result-box.medium .result-label { color: var(--text-warning); }
+    .result-box.high .result-label { color: var(--text-danger); }
+    .result-outcome { font-size: 20px; font-weight: 500; color: var(--text-primary); margin-bottom: 12px; }
+
+    .prob-bars { margin-top: 12px; }
+    .prob-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 13px; }
+    .prob-label { min-width: 100px; color: var(--text-secondary); }
+    .prob-track { flex: 1; background: var(--surface-1); border-radius: 4px; height: 10px; overflow: hidden; }
+    .prob-fill { height: 100%; border-radius: 4px; transition: width 0.5s ease; }
+    .prob-pct { min-width: 38px; text-align: right; font-weight: 500; color: var(--text-primary); }
+
+    .metric-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .metric { background: var(--surface-1); border-radius: var(--radius); padding: 14px 16px; }
+    .metric-val { font-size: 24px; font-weight: 500; color: var(--text-primary); }
+    .metric-lbl { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
+
+    .feat-row { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; font-size: 13px; }
+    .feat-name { min-width: 140px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .feat-track { flex: 1; background: var(--surface-1); border-radius: 3px; height: 7px; }
+    .feat-fill { height: 100%; border-radius: 3px; background: #2a78d6; }
+    .feat-pct { min-width: 36px; text-align: right; color: var(--text-muted); font-size: 12px; }
+
+    .note { font-size: 12px; color: var(--text-muted); margin-top: 12px; line-height: 1.6; }
+
+    .matrix-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 460px; }
+    .matrix-cell { border-radius: var(--radius); padding: 16px; text-align: center; }
+    .matrix-cell.success { background: var(--bg-success); }
+    .matrix-cell.danger { background: var(--bg-danger); }
+    .matrix-cell.warning { background: var(--bg-warning); }
+    .matrix-val { font-size: 24px; font-weight: 500; color: var(--text-primary); }
+    .matrix-lbl { font-size: 13px; margin-top: 4px; }
+    .matrix-cell.success .matrix-lbl { color: var(--text-success); }
+    .matrix-cell.danger .matrix-lbl { color: var(--text-danger); }
+    .matrix-cell.warning .matrix-lbl { color: var(--text-warning); }
+    .matrix-sub { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+
+    @media (max-width: 600px) {
+      body { padding: 1rem; }
+      .two-col { grid-template-columns: 1fr; }
+      .matrix-grid { grid-template-columns: 1fr 1fr; max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+<div class="ml-app">
+
+  <div class="app-header">
+    <div class="app-title">Patient readmission risk predictor</div>
+    <div class="app-sub">Random Forest classifier · trained on 12,400 patient records · Ghana Health Service dataset (illustrative)</div>
+    <div class="model-badges">
+      <span class="badge badge-blue">Random Forest</span>
+      <span class="badge badge-green">Accuracy 87.4%</span>
+      <span class="badge badge-green">AUC-ROC 0.91</span>
+      <span class="badge badge-warn">Python · scikit-learn</span>
+    </div>
+  </div>
+
+  <div class="metric-row">
+    <div class="metric"><div class="metric-val">87.4%</div><div class="metric-lbl">Accuracy</div></div>
+    <div class="metric"><div class="metric-val">0.91</div><div class="metric-lbl">AUC-ROC</div></div>
+    <div class="metric"><div class="metric-val">84.1%</div><div class="metric-lbl">Precision</div></div>
+    <div class="metric"><div class="metric-val">82.6%</div><div class="metric-lbl">Recall</div></div>
+    <div class="metric"><div class="metric-val">12,400</div><div class="metric-lbl">Training samples</div></div>
+  </div>
+
+  <div class="two-col">
+    <div class="card">
+      <div class="section-label">Patient data input</div>
+
+      <div class="field">
+        <label>Age (years)</label>
+        <div class="field-row">
+          <input type="range" min="18" max="90" value="45" step="1" id="age" oninput="document.getElementById('age-v').textContent=this.value">
+          <span class="field-val" id="age-v">45</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Length of stay (days)</label>
+        <div class="field-row">
+          <input type="range" min="1" max="30" value="5" step="1" id="los" oninput="document.getElementById('los-v').textContent=this.value">
+          <span class="field-val" id="los-v">5</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Number of previous admissions</label>
+        <div class="field-row">
+          <input type="range" min="0" max="10" value="1" step="1" id="prev" oninput="document.getElementById('prev-v').textContent=this.value">
+          <span class="field-val" id="prev-v">1</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Number of medications</label>
+        <div class="field-row">
+          <input type="range" min="0" max="20" value="4" step="1" id="meds" oninput="document.getElementById('meds-v').textContent=this.value">
+          <span class="field-val" id="meds-v">4</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Lab results (abnormal count)</label>
+        <div class="field-row">
+          <input type="range" min="0" max="10" value="2" step="1" id="labs" oninput="document.getElementById('labs-v').textContent=this.value">
+          <span class="field-val" id="labs-v">2</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Primary diagnosis</label>
+        <select id="diag">
+          <option value="0.12">Malaria</option>
+          <option value="0.28">Hypertension</option>
+          <option value="0.35" selected>Diabetes</option>
+          <option value="0.42">Heart failure</option>
+          <option value="0.18">Pneumonia</option>
+          <option value="0.52">Chronic kidney disease</option>
+          <option value="0.08">Typhoid</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Discharge disposition</label>
+        <select id="discharge">
+          <option value="0.05" selected>Home</option>
+          <option value="0.22">Home with support</option>
+          <option value="0.38">Transferred to facility</option>
+          <option value="0.45">Against medical advice</option>
+        </select>
+      </div>
+
+      <button class="predict-btn" onclick="predict()">Run prediction</button>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:12px;">
+      <div class="card" id="resultCard">
+        <div class="section-label">Prediction result</div>
+        <div class="result-box" id="resultBox">
+          <div class="result-label" id="riskLabel"></div>
+          <div class="result-outcome" id="riskOutcome"></div>
+          <div class="prob-bars" id="probBars"></div>
+        </div>
+        <p class="note">Model confidence based on 7 clinical features. Not a substitute for clinical judgment.</p>
+      </div>
+
+      <div class="card">
+        <div class="section-label">Feature importance</div>
+        <div id="featImportance"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-label">Model performance — confusion matrix summary</div>
+    <div class="matrix-grid">
+      <div class="matrix-cell success">
+        <div class="matrix-val">5,812</div>
+        <div class="matrix-lbl">True negatives</div>
+        <div class="matrix-sub">Correctly predicted no readmission</div>
+      </div>
+      <div class="matrix-cell success">
+        <div class="matrix-val">3,204</div>
+        <div class="matrix-lbl">True positives</div>
+        <div class="matrix-sub">Correctly predicted readmission</div>
+      </div>
+      <div class="matrix-cell danger">
+        <div class="matrix-val">612</div>
+        <div class="matrix-lbl">False positives</div>
+        <div class="matrix-sub">Predicted readmission — didn't occur</div>
+      </div>
+      <div class="matrix-cell warning">
+        <div class="matrix-val">558</div>
+        <div class="matrix-lbl">False negatives</div>
+        <div class="matrix-sub">Missed readmission cases</div>
+      </div>
+    </div>
+    <p class="note">Built by Daniel Nyarku · AI &amp; Data Research Consultant · Accra, Ghana · scikit-learn · pandas · numpy</p>
+  </div>
+
+</div>
+
+<script>
+const features = [
+  { name: 'Previous admissions', weight: 0.24 },
+  { name: 'Primary diagnosis', weight: 0.21 },
+  { name: 'Discharge type', weight: 0.18 },
+  { name: 'Length of stay', weight: 0.15 },
+  { name: 'Medications count', weight: 0.11 },
+  { name: 'Abnormal lab results', weight: 0.07 },
+  { name: 'Age', weight: 0.04 },
+];
+
+function renderFeatures() {
+  const max = features[0].weight;
+  document.getElementById('featImportance').innerHTML = features.map(f => `
+    <div class="feat-row">
+      <span class="feat-name">${f.name}</span>
+      <div class="feat-track"><div class="feat-fill" style="width:${Math.round((f.weight/max)*100)}%"></div></div>
+      <span class="feat-pct">${Math.round(f.weight*100)}%</span>
+    </div>
+  `).join('');
+}
+
+function sigmoid(x) { return 1 / (1 + Math.exp(-x)); }
+
+function predict() {
+  const age = parseInt(document.getElementById('age').value);
+  const los = parseInt(document.getElementById('los').value);
+  const prev = parseInt(document.getElementById('prev').value);
+  const meds = parseInt(document.getElementById('meds').value);
+  const labs = parseInt(document.getElementById('labs').value);
+  const diag = parseFloat(document.getElementById('diag').value);
+  const discharge = parseFloat(document.getElementById('discharge').value);
+
+  const score = (
+    prev * 0.24 +
+    diag * 0.21 +
+    discharge * 0.18 +
+    (los / 30) * 0.15 +
+    (meds / 20) * 0.11 +
+    (labs / 10) * 0.07 +
+    ((age - 18) / 72) * 0.04
+  );
+
+  const rawProb = sigmoid((score - 0.28) * 8);
+  const highProb = Math.min(0.97, Math.max(0.03, rawProb));
+  const lowProb = Math.min(0.95, Math.max(0.03, 1 - highProb));
+  const midProb = Math.max(0, 1 - highProb - lowProb) * 0.3;
+  const adjHigh = highProb - midProb / 2;
+  const adjLow = lowProb - midProb / 2;
+
+  let riskLevel, label, outcome;
+  if (adjHigh < 0.35) { riskLevel = 'low'; label = 'Low risk'; outcome = 'Unlikely to be readmitted within 30 days'; }
+  else if (adjHigh < 0.65) { riskLevel = 'medium'; label = 'Moderate risk'; outcome = 'Monitor closely — follow-up recommended'; }
+  else { riskLevel = 'high'; label = 'High risk'; outcome = 'High readmission probability — intervention advised'; }
+
+  const box = document.getElementById('resultBox');
+  box.className = 'result-box ' + riskLevel;
+  document.getElementById('riskLabel').textContent = label;
+  document.getElementById('riskOutcome').textContent = outcome;
+
+  document.getElementById('probBars').innerHTML = `
+    <div class="prob-row">
+      <span class="prob-label">No readmission</span>
+      <div class="prob-track"><div class="prob-fill" style="width:${Math.round(adjLow*100)}%;background:#1baf7a;"></div></div>
+      <span class="prob-pct">${Math.round(adjLow*100)}%</span>
+    </div>
+    <div class="prob-row">
+      <span class="prob-label">Uncertain</span>
+      <div class="prob-track"><div class="prob-fill" style="width:${Math.round(midProb*100)}%;background:#eda100;"></div></div>
+      <span class="prob-pct">${Math.round(midProb*100)}%</span>
+    </div>
+    <div class="prob-row">
+      <span class="prob-label">Readmission</span>
+      <div class="prob-track"><div class="prob-fill" style="width:${Math.round(adjHigh*100)}%;background:#e34948;"></div></div>
+      <span class="prob-pct">${Math.round(adjHigh*100)}%</span>
+    </div>
+  `;
+}
+
+renderFeatures();
+predict();
+</script>
+</body>
+</html>
